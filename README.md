@@ -1,7 +1,7 @@
 # ai-github
 
 > **GitHub Repo 展示层管家 Claude Skill**
-> 一句"完善这个 repo 的展示" → README 重写 + 描述润色 + topics 加标三件套，让你的 GitHub 项目页**像个能用的产品**
+> 一句"完善这个 repo 的展示" → README 重写 + 描述润色 + topics 加标三件套，让你的 GitHub 项目页**像个能用的产品**。v2 新增两个可选附加步:⓪ Bootstrap(全新目录一键 git init + 建 GitHub repo + push)/ ④ LICENSE 自动补全(README 提了 MIT 但 repo 没 LICENSE 文件就补上)。
 
 [![Skill](https://img.shields.io/badge/Claude-Skill-blueviolet)](https://docs.anthropic.com/en/docs/claude-code)
 [![License](https://img.shields.io/badge/License-MIT-blue)](LICENSE)
@@ -20,6 +20,8 @@
 - **📝 README 重写**（mirror 参考 repo 的结构 + 填本 repo 实际内容，含 badges / "它是什么"具象触发示例 / "为什么做它"对比表 / 安装两法 / 用法 / 流程图 / 文件结构 / 自定义 / 版本史 / 贡献 / 致谢 / License）
 - **📋 GitHub 描述润色**（30-100 字一句话，按公式 `[受众] + [触发] → [输出 + 卖点]` 写，替代「X Claude Code skill」式裸分类描述）
 - **🏷️ Topic 加标 10-15 个**（按 6 类分布：生态 / 受众 / 用途 / 数据源 / 技术 / 语言）
+- **🆕 ⓪ Bootstrap（可选）**:全新目录还没 git init / GitHub 上还没 repo 时,自动 `git init -b main` + `gh repo create --source=. --push`(默认 public、repo 名 = cwd basename、分支 = main)
+- **🆕 ④ LICENSE 自动补全（可选）**:README 提了 MIT/Apache-2.0/GPL 但 repo 根缺 `LICENSE` 文件时,写标准 license 文本(默认 MIT,年份 = 当年,holder = `git config user.name`;其他 license 需明示)
 - **🔍 自动调研**：抓参考 repo README 拆解结构，读本 repo `SKILL.md`/源码提取功能列表
 - **✅ 一站式落地**：commit + push README + `gh repo edit` 描述 + `gh repo edit --add-topic` 全跑完
 
@@ -98,16 +100,56 @@ git clone https://github.com/A-cat-with-carrots/ai-github-skill.git .claude/skil
 - polish 我的 GitHub / rebrand 这个 repo
 - GitHub 页面太空 / 看起来不像个项目
 
-技能自动触发，按 6 步流程跑：
+技能自动触发，按 6 步主流程 + 2 个可选附加步跑：
 
 ```
+Step 0：Bootstrap（可选）─ cwd 非 git / GitHub 无 repo ─ git init + gh repo create + push
+        │
 Step 1：确认目标 repo + 参考风格 repo            ─┐
 Step 2：抓两边内容（参考 README + 本 repo SKILL）  │
 Step 3：起草新 README（17 段镜像结构）            ├─→ ~5 分钟
 Step 4：起草 GitHub 描述（公式化 100 字）          │
 Step 5：起草 Topics 列表（6 类 10-15 个）         │
 Step 6：commit + push + gh repo edit + 验证      ─┘
+        │
+Step 7：LICENSE 补全（可选）─ README 提了 license 但缺 LICENSE 文件 ─ 写标准文本 + commit + push
 ```
+
+**预检测**:启动前自动跑 `git rev-parse --is-inside-work-tree` / `gh repo view` / `ls LICENSE`,决定要不要进 ⓪/④。
+
+---
+
+## 附加步与三件套详解
+
+### ⓪ Bootstrap — 建新 repo(可选)
+
+**触发条件**(满足任一):
+
+- cwd 不在 git repo(`git rev-parse --is-inside-work-tree` 报错)
+- cwd 是 git repo 但无 `origin` remote
+- 有 origin 但 `gh repo view <owner>/<name>` 返回 404
+
+**执行**:
+
+```bash
+# 1. 检测三连
+git rev-parse --is-inside-work-tree 2>&1
+git remote get-url origin 2>&1
+gh repo view <owner>/<name> 2>&1
+
+# 2. git init(仅当不是 git repo)
+git init -b main
+git add -A
+git commit -m "init: <repo-name> v1"
+
+# 3. 建 GitHub repo + push 一步到位
+gh repo create <repo-name> --public --source=. --remote=origin --push \
+  --description "<占位描述,Step 4 会覆盖>"
+```
+
+**默认值**:`repo-name` = cwd basename · `--public` 默认 · `branch` = `main`。私有 / 自定义名需用户明示。
+
+**触发用户原话**:"把这个推到 GitHub" / "推到我们的 GitHub 上" / "建个 repo + 三件套全做" / "新 skill 上 GitHub"。
 
 ---
 
@@ -169,6 +211,33 @@ Step 6：commit + push + gh repo edit + 验证      ─┘
 
 详见 [`references/topic-taxonomy.md`](references/topic-taxonomy.md)。
 
+### ④ LICENSE 补全(可选)
+
+**触发条件**:README 提了 license(MIT / Apache-2.0 / GPL-3.0 等) **且** repo 根目录无 `LICENSE` / `LICENSE.md` / `LICENSE.txt` 文件。
+
+**执行**:
+
+```bash
+# 1. 检测
+ls LICENSE LICENSE.md LICENSE.txt 2>/dev/null
+
+# 2. 取身份
+year=$(date +%Y)
+holder=$(git config user.name)   # 或问用户用 GitHub username
+
+# 3. 写文件(MIT 模板见 SKILL.md Step 7)
+# 4. 单独 commit + push
+git add LICENSE
+git commit -m "chore: add MIT LICENSE"
+git push origin HEAD
+```
+
+**铁律**:
+
+- README 写 MIT,repo 必须有 LICENSE 文件 —— 否则 GitHub 侧栏不显示 license、社区工具(deps.dev / Snyk)误判为"无许可"=保留所有权利
+- 默认 MIT;其他 license(Apache-2.0 / GPL / BSD / 商业)需用户明示
+- **单独 commit**`chore: add LICENSE`,不混进 README commit,历史更干净
+
 ---
 
 ## 与现有 git/github skill 协作
@@ -227,19 +296,26 @@ ai-github/
 
 ## 已知限制
 
-- **不创建新 repo**——假设 repo 已存在
-- **不改源代码**——只改 README + GitHub metadata
+- **建新 repo 仅在用户明说时做**——v2 起 Step 0 可跑,但默认假设 repo 已存在;说"推到 GitHub" / "新 skill 上 GitHub"才走 Bootstrap
+- **不改源代码**——只改 README + GitHub metadata + LICENSE
 - **不替你写 SKILL.md**——SKILL.md 用 [`skill-creator`](https://github.com/anthropics/skills/tree/main/skill-creator)
-- **`gh` CLI 必须已登录**——未登录会卡在 Step 1
+- **`gh` CLI 必须已登录**——未登录会卡在 Step 0 / Step 1
 - **参考 repo 必须公开**——私有 repo 抓不到 README
 - **README 是镜像结构不是抄文字**——若参考 repo 内容跟本 repo 差太远（如剧本 skill 镜像数据简报 skill），17 段会有些位空，需手动取舍
 - **Topics 归一可能改名**——`AI_Skill` 加进去会变 `ai-skill`，验证步骤会发现
+- **LICENSE 默认 MIT,其他需明示**——Apache-2.0 / GPL / BSD / 商业 license 必须用户主动选,避免误选
 
 ---
 
 ## 版本历史
 
-- **v1**（当前）：初版
+- **v2**(当前):加 ⓪ Bootstrap + ④ LICENSE 两个可选附加步
+  - **Step 0 Bootstrap**:cwd 非 git repo / GitHub 无 repo 时,自动 `git init -b main` + `gh repo create --source=. --push`,默认 public、repo 名 = cwd basename、分支 = main
+  - **Step 7 LICENSE**:README 提了 license 但缺 LICENSE 文件时,写标准文本(默认 MIT,年份 = 当年,holder = `git config user.name`),单独 commit `chore: add LICENSE`
+  - **启动指令**加 3 个预检测(`git rev-parse` / `gh repo view` / `ls LICENSE`),决定要不要进 ⓪/④
+  - **触发词**加"把这个 skill 推到 GitHub" / "推到我们 GitHub 上"
+  - **边界**放宽:从"不创建新 repo / 不写 LICENSE" → "用户明说时做,LICENSE 默认 MIT 其他需明示"
+- **v1**:初版
   - 17 段 README 配方
   - 描述公式 `[名称][类别]—[触发]→[输出+卖点]+[产物]`
   - 6 类 topic 分类法 + 决策树
