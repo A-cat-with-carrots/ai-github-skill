@@ -1,6 +1,6 @@
 ---
 name: ai-github
-description: GitHub repo 展示层管家 — 让 repo 在 GitHub 页面上"看起来像个能用的项目"。三件套：① README 重写（mirror 参考 repo 的结构 + 填充本 repo 内容，含 badges / 它是什么 / 为什么做它对比表 / 安装两法 / 用法 / 流程 / 文件结构 / 自定义 / 版本史 / 贡献 / 致谢 / License）② GitHub 描述润色（30-100 字一句话，卖点 + 输出 + 价值，替代「X Claude Code skill」式裸分类描述）③ Topic 标签加 10-15 个，按 6 类分（生态/受众/用途/数据源/技术/语言）。**与已有 git skill 区别**：那些是 git 操作层（commit/branch/PR/Actions），本 skill 是 GitHub 页面展示层（README + description + topics + 上线视觉）。务必触发：用户说"完善 repo 展示"、"润色 README"、"把 README 写成 X 风格"、"加 topic 标签"、"加 GitHub 标签"、"改 repo 描述"、"polish 我的 repo"、"rebrand 这个 repo"、"让我的 GitHub 项目看起来像个项目"、"GitHub 页面太空"、"美化 GitHub repo"，或调用 /ai-github。
+description: GitHub repo 展示层管家 — 让 repo 在 GitHub 页面上"看起来像个能用的项目"。三件套：① README 重写（mirror 参考 repo 的结构 + 填充本 repo 内容，含 badges / 它是什么 / 为什么做它对比表 / 安装两法 / 用法 / 流程 / 文件结构 / 自定义 / 版本史 / 贡献 / 致谢 / License）② GitHub 描述润色（30-100 字一句话，卖点 + 输出 + 价值，替代「X Claude Code skill」式裸分类描述）③ Topic 标签加 10-15 个，按 6 类分（生态/受众/用途/数据源/技术/语言）。**附加两步**（用户要求时启用）：⓪ 建新 repo（git init + gh repo create + push，当目录还没 git 化或 GitHub 上还没 repo 时）④ 补 LICENSE（README 提到 MIT 但 repo 缺 LICENSE 文件时自动补全）。**与已有 git skill 区别**：那些是 git 操作层（commit/branch/PR/Actions），本 skill 是 GitHub 页面展示层（README + description + topics + 上线视觉）。务必触发：用户说"完善 repo 展示"、"润色 README"、"把 README 写成 X 风格"、"加 topic 标签"、"加 GitHub 标签"、"改 repo 描述"、"polish 我的 repo"、"rebrand 这个 repo"、"让我的 GitHub 项目看起来像个项目"、"GitHub 页面太空"、"美化 GitHub repo"、"把这个 skill 推到 GitHub"、"推到我们 GitHub 上"，或调用 /ai-github。
 ---
 
 # AI GitHub — Repo 展示层管家
@@ -31,9 +31,14 @@ description: GitHub repo 展示层管家 — 让 repo 在 GitHub 页面上"看�
 - "创建 PR" → 用内置 `gh pr create` 或 `claude-skill-github-best-practices`
 - "部署 GitHub Pages" → 用 `claude-skill-github-pages-deployer`
 
-## 三件套
+## 三件套（+ 两个可选附加步）
 
 ```
+┌─ ⓪ Bootstrap（可选，cwd 不是 git repo 或 GitHub 上没 repo 时启用）─┐
+│  git init + 首次 commit + gh repo create --source=. --push        │
+│  默认 public，repo 名取 cwd basename，描述 / topics 留给 ②③ 来填   │
+└──────────────────────────────────────────────────────────────────┘
+              ↓
 ┌─ ① README 重写 ──────────────────┐
 │  pull 参考 repo README + 镜像结构  │
 │  填本 repo 内容（读 SKILL.md/code）│
@@ -50,11 +55,59 @@ description: GitHub repo 展示层管家 — 让 repo 在 GitHub 页面上"看�
 │  6 类分布：                       │
 │  生态 / 受众 / 用途 / 源 / 技术 / 语言│
 └──────────────────────────────────┘
+              +
+┌─ ④ LICENSE 补全（可选，README 提了 License 但 repo 缺文件时启用）─┐
+│  默认 MIT，年份 = 当年，holder = git config user.name             │
+│  其它 license（Apache-2.0 / GPL / BSD）需用户明示                  │
+└──────────────────────────────────────────────────────────────────┘
               ↓
        commit + push + gh repo edit
 ```
 
-## 工作流（6 步）
+## 工作流（6 步 + 2 可选附加步）
+
+### Step 0：Bootstrap — 建新 repo（可选）
+
+**何时触发**：
+
+- cwd 不在 git repo（`git rev-parse --is-inside-work-tree` 报错）→ 整套从 0 开始
+- cwd 是 git repo 但无 `origin` remote → 只需建 GitHub repo + push
+- cwd 是 git repo 且有 origin，但 `gh repo view <owner>/<name>` 404 → remote URL 指向不存在的 repo，需建
+
+**步骤**：
+
+```bash
+# 1. 检测状态
+git rev-parse --is-inside-work-tree 2>&1      # not a git repository → 需 init
+git remote get-url origin 2>&1                # no such remote → 需建 GitHub repo
+gh repo view <owner>/<name> 2>&1              # GraphQL: Could not resolve → repo 不存在
+
+# 2. git init（仅当不是 git repo）
+git init -b main
+git add -A
+git commit -m "init: <repo-name> v1$([newline][newline])Co-Authored-By: ..."
+
+# 3. 建 GitHub repo + 推
+#   --source=. 把当前目录作为源；--push 自动 push；--description 先占位（②会改）
+gh repo create <repo-name> --public --source=. --remote=origin --push \
+  --description "<占位描述，Step 4 会覆盖>"
+```
+
+**默认值**：
+
+- `repo-name` = cwd basename（如 `socratic-dialogue`）。用户指定优先。
+- `--public`：默认公开，私有需用户明示。
+- `branch` = `main`。
+- `description` 占位：用 SKILL.md 第一行 description 或 cwd 名做临时占位，Step 4 会覆盖。
+
+**触发本步的用户原话**：
+
+- "把这个推到 GitHub"
+- "推到我们的 GitHub 上"
+- "建个 repo + 三件套全做"
+- "新 skill 上 GitHub"
+
+**做完进 Step 1**（此时 repo 已存在 + 已 push，后续流程正常跑）。
 
 ### Step 1：确认目标 repo + 参考风格 repo
 
@@ -174,6 +227,65 @@ gh repo edit <owner>/<name> \
 
 **验证**：`gh repo view <owner>/<name> --json description,repositoryTopics`
 
+### Step 7：补 LICENSE（可选）
+
+**何时触发**：
+
+- README 提到 License（"MIT" / "Apache-2.0" / "GPL-3.0" 等）**但** repo 根目录无 `LICENSE` / `LICENSE.md` / `LICENSE.txt` 文件
+- 或用户明说"加 LICENSE"
+
+**步骤**：
+
+```bash
+# 1. 检测
+ls LICENSE LICENSE.md LICENSE.txt 2>/dev/null   # 都不存在 → 需补
+
+# 2. 取身份信息
+year=$(date +%Y)
+holder=$(git config user.name)                  # 也可问用户用 GitHub username
+
+# 3. 选 license（默认 MIT；其他需用户明示）
+#    MIT 全文模板见下方"license 模板"段
+#    Apache-2.0 / GPL-3.0 走 `gh api /licenses/<key> --jq .body` 取标准文本
+
+# 4. 写文件 + commit + push
+git add LICENSE
+git commit -m "chore: add <SPDX-id> LICENSE"
+git push origin HEAD
+```
+
+**MIT 模板**（复制即用，替换 `{year}` `{holder}`）：
+
+```
+MIT License
+
+Copyright (c) {year} {holder}
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+```
+
+**铁律**：
+
+- README 写 MIT，repo 必须有 LICENSE 文件 —— 否则 GitHub 侧栏不显示 license、社区工具(deps.dev / Snyk)误判为"无许可"=保留所有权利。
+- 不要在用户没明说的情况下硬塞非 MIT。MIT 是 skill / 个人项目的默认，其他要问。
+- 不要把 LICENSE 写进 Step 6 同一 commit —— 单独 commit `chore: add LICENSE` 更干净。
+
 **汇报模板**：
 ```
 ✅ <repo> 展示层升级完成
@@ -214,24 +326,38 @@ gh repo edit <owner>/<name> \
 
 ## 启动指令
 
-第一句话回应模板：
+**先跑 3 个检测**（决定要不要进 Step 0 / Step 7）：
+
+```bash
+git rev-parse --is-inside-work-tree 2>&1      # 是 git repo 吗？
+gh repo view --json owner,name 2>&1            # GitHub 上有 repo 吗？
+ls LICENSE LICENSE.md LICENSE.txt 2>/dev/null  # 有 LICENSE 吗？
+```
+
+**第一句话回应模板**：
 
 ```
 收到。本 skill 三件套：① README 重写 ② Description 润色 ③ Topics 加标。
+附加两步：⓪ Bootstrap 建新 repo / ④ 补 LICENSE。
+
+检测结果：
+- cwd git repo: <yes / no>
+- GitHub repo: <存在 / 不存在>
+- LICENSE 文件: <有 / 无>
 
 确认 3 项：
 
-1. 目标 repo：<cwd 推断> 还是其他？
+1. 目标 repo：<cwd 推断 / 需建> 还是其他？
 2. 参考风格：用哪个 repo 的 README 当结构模板？（默认：你 owner 下最 polished 的那个）
-3. 范围：三件套全做？还是只做 1-2 件？
+3. 范围：三件套全做？要不要带上 ⓪ Bootstrap / ④ LICENSE？
 
-回答后启动 6 步流程。
+回答后启动流程（按需 0 → 1 → ... → 6 → 7）。
 ```
 
 ## 边界
 
-- **不创建新 repo**——本 skill 假设 repo 已存在
-- **不改代码**——只改 README + GitHub metadata
+- **建新 repo 仅在用户明说时做**——默认假设 repo 已存在；用户说"推到 GitHub" / "新 skill 上 GitHub"才走 Step 0
+- **不改代码**——只改 README + GitHub metadata + LICENSE
 - **不替你写 SKILL.md**——本 skill 是 README 的事，SKILL.md 用 `skill-creator`
 - **不发 release / tag**——那是 `version-bump` / `ship` 的事
-- **不写 LICENSE**——repo 已有就保留，没有就建议手动加（避免误选 license）
+- **LICENSE 默认 MIT，其他需明示**——MIT 是 skill / 个人项目默认；Apache-2.0 / GPL / BSD / 商业 license 必须用户主动选，避免误选
